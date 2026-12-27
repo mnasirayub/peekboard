@@ -48,11 +48,16 @@ module.exports = async function selftest(api) {
     const shot = async (name) => fs.writeFileSync(path.join(out, name), (await win.capturePage()).toPNG())
 
     // --- following the cursor
-    const cursor = screen.getCursorScreenPoint()
-    const { pos, size } = api.view()
-    const dx = pos.x >= cursor.x ? pos.x - cursor.x : cursor.x - (pos.x + size)
-    const dy = pos.y >= cursor.y ? pos.y - cursor.y : cursor.y - (pos.y + size)
-    check('mascot rests a short gap from the cursor', dx >= 0 && dx <= 40 && dy >= 0 && dy <= 80, `gap ${dx},${dy}`)
+    // The mascot trails a moving mouse, so give it a moment to catch up before measuring.
+    let cursor, pos, size, dx, dy
+    await until(() => {
+      cursor = screen.getCursorScreenPoint()
+      ;({ pos, size } = api.view())
+      dx = pos.x >= cursor.x ? pos.x - cursor.x : cursor.x - (pos.x + size)
+      dy = pos.y >= cursor.y ? pos.y - cursor.y : cursor.y - (pos.y + size)
+      return dx >= 0 && dx <= 40 && dy >= 0 && dy <= 80
+    }, 5000)
+    check('mascot rests a short gap from the cursor', dx >= 0 && dx <= 40 && dy >= 0 && dy <= 80, `gap ${Math.round(dx)},${Math.round(dy)}`)
     const area = screen.getDisplayNearestPoint(cursor).bounds
     check('mascot is fully on screen', pos.x >= area.x && pos.y >= area.y && pos.x + size <= area.x + area.width && pos.y + size <= area.y + area.height)
     check('mascot window does not take focus', !win.isFocused())

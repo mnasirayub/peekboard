@@ -1,6 +1,6 @@
 'use strict'
 
-// Draws the app icon from the painted tv mascot and writes build/icon.ico and build/icon.png.
+// Draws the app icon from the painted tv mascot and writes build/icon.ico (Windows) and build/icon.png (1024 px, macOS and Linux).
 // Run with: npm run icon   (it is an Electron script, because it needs a canvas)
 
 const { app, BrowserWindow } = require('electron')
@@ -86,11 +86,12 @@ app.disableHardwareAcceleration()
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } })
   await win.loadFile(path.join(root, 'scripts', 'make-icon.html'))
-  const urls = await win.webContents.executeJavaScript(`(${draw})(${JSON.stringify(SIZES)})`)
+  const urls = await win.webContents.executeJavaScript(`(${draw})(${JSON.stringify([...SIZES, 1024])})`)
+  const large = Buffer.from(urls.pop().split(',')[1], 'base64') // macOS and Linux want a big one
   const images = urls.map((url, index) => ({ size: SIZES[index], png: Buffer.from(url.split(',')[1], 'base64') }))
   fs.mkdirSync(path.join(root, 'build'), { recursive: true })
   fs.writeFileSync(path.join(root, 'build', 'icon.ico'), ico(images))
-  fs.writeFileSync(path.join(root, 'build', 'icon.png'), images[images.length - 1].png)
+  fs.writeFileSync(path.join(root, 'build', 'icon.png'), large)
   console.log(`build/icon.ico written (${SIZES.join(', ')} px)`)
   app.exit(0)
 })

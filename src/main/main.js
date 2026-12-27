@@ -3,7 +3,6 @@
 const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, screen, nativeImage, session } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
-const { execFileSync } = require('node:child_process')
 
 const { History } = require('./history')
 const { place, ease, gazePoint, fitInside } = require('./follow')
@@ -30,8 +29,6 @@ const DEFAULTS = {
 }
 
 const APP_ID = 'com.peekboard.app'
-// The name of the entry under Windows' "Run" key. The uninstaller removes the same name.
-const LOGIN_NAME = 'Peekboard'
 
 const DEBUG = !app.isPackaged && Boolean(process.env.PEEKBOARD_DEBUG)
 const log = (...args) => DEBUG && console.log('[peekboard]', ...args)
@@ -42,28 +39,31 @@ app.disableHardwareAcceleration()
 // The window is always on top, so it must never be treated as covered and paused.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 app.commandLine.appendSwitch('disable-http-cache')
+// Linux needs to be asked for windows that can be see-through.
+if (process.platform === 'linux') app.commandLine.appendSwitch('enable-transparent-visuals')
 
 app.setAppUserModelId(APP_ID)
 
-// Setup and removal are the app's own job: see install.js.
-const setupFlag = app.isPackaged && process.argv.find((arg) => arg === '--install' || arg === '--uninstall')
+// On Windows, setup and removal are the app's own job: see install.js.
+const setupFlag = process.platform === 'win32' && app.isPackaged && process.argv.find((arg) => arg === '--install' || arg === '--uninstall')
 
 if (setupFlag) {
   app.whenReady().then(() => require('./install')[setupFlag.slice(2)]())
 } else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => openPanel())
+  // Starting it again opens the clipboard; `peekboard --toggle` also closes it, which is
+  // handy as a custom keyboard shortcut where global shortcuts are not available.
+  app.on('second-instance', (_event, argv) => (argv.includes('--toggle') ? togglePanel() : openPanel()))
   app.whenReady().then(start)
 }
 
 // ---------------------------------------------------------------------------
 // State. `history` is the only place copied content lives, and it is never saved.
 // ---------------------------------------------------------------------------
-let win32
+let platform
 let clip
 let win
-let hwnd = 0n
 let tray
 let settings = { ...DEFAULTS }
 let history = new History()
@@ -82,7 +82,7 @@ let lastCursor = null
 let lastBounds = null
 let lastGaze = ''
 let panelHeight = 240
-let previousWindow = 0n
+let previousWindow = null
 let openedAt = 0
 
 const mascotSize = () => SIZES[settings.size] || SIZES.medium
@@ -115,7 +115,7 @@ function saveSettings() {
 // Start-up
 // ---------------------------------------------------------------------------
 function start() {
-  win32 = require('./win32')
+  platform = require('./platform')
   clip = require('./clipboard')
   loadSettings()
   history = new History({ max: settings.maxItems })
@@ -140,7 +140,7 @@ function start() {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    type: 'toolbar', // keeps it out of Alt+Tab
+    ...platform.windowOptions,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload.js'),
       session: memory,
@@ -162,7 +162,7 @@ function start() {
     if (mode === 'panel' && Date.now() - openedAt > 250) closePanel(false)
   })
   win.on('closed', () => app.quit())
-  hwnd = win32.hwndOf(win.getNativeWindowHandle())
+  platform.setup(win)
 
   wireIpc()
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))
@@ -171,7 +171,7 @@ function start() {
   screen.on('display-removed', () => (target = null))
   app.on('will-quit', () => {
     globalShortcut.unregisterAll()
-    win32.unlisten(hwnd)
+    platform.dispose()
     history.clear()
   })
 }
@@ -371,8 +371,7 @@ function applyPanelBounds() {
 
 function openPanel() {
   if (!win || win.isDestroyed() || mode === 'panel') return
-  const front = BigInt(win32.foreground())
-  previousWindow = front === hwnd ? 0n : front
+  previousWindow = platform.activeWindow()
 
   if (!pos || !settings.showMascot) {
     target = placeFor(screen.getCursorScreenPoint())
@@ -397,7 +396,7 @@ function closePanel(giveFocusBack) {
   mode = 'follow'
   win.setIgnoreMouseEvents(true)
   pushState()
-  if (giveFocusBack && !win32.focus(previousWindow)) win.blur()
+  if (giveFocusBack && !platform.restore(previousWindow)) win.blur()
   if (settings.showMascot) {
     target = null
     lastBounds = null
@@ -424,9 +423,8 @@ let firstCheck = true
 let frozen = false // development only: the screenshot script stops all capturing
 
 function watchClipboard() {
-  win32.listen(hwnd)
-  win.hookWindowMessage(win32.WM_CLIPBOARDUPDATE, () => scheduleCheck())
-  // Windows tells us about every change; this slow poll only covers a missed message.
+  platform.watch(win, { changed: scheduleCheck, poll: checkClipboard })
+  // A slow check as well, in case a change notice is ever missed.
   setInterval(checkClipboard, 2000)
   checkClipboard()
 }
@@ -439,7 +437,7 @@ function scheduleCheck() {
 
 async function checkClipboard() {
   if (checking) return
-  const sequence = win32.sequence()
+  const sequence = platform.changeToken()
   if (sequence === lastSequence) return
   lastSequence = sequence
   const quiet = firstCheck
@@ -449,7 +447,7 @@ async function checkClipboard() {
   checking = true
   try {
     const result = await clip.capture()
-    if (win32.sequence() !== sequence) return // changed again while we were reading
+    if (platform.changeToken() !== sequence) return // changed again while we were reading
     if (!result) return
     if (result.skip === 'too-big') {
       log('skipped: over 100 MB')
@@ -467,16 +465,16 @@ async function checkClipboard() {
     log('capture failed', error)
   } finally {
     checking = false
-    if (win32.sequence() !== lastSequence) scheduleCheck()
+    if (platform.changeToken() !== lastSequence) scheduleCheck()
   }
 }
 
 async function useItem(id, paste) {
   const item = history.get(id)
   if (!item) return
-  const result = clip.write(item, hwnd)
+  const result = clip.write(item)
   // Our own write must not come back in as a new copy.
-  lastSequence = win32.sequence()
+  lastSequence = platform.changeToken()
   if (!result.ok) {
     notify(result.reason === 'missing' ? 'File is gone' : 'Clipboard busy', 'dizzy', 'warn')
     return
@@ -488,18 +486,20 @@ async function useItem(id, paste) {
   notify(paste && destination ? 'Pasted' : 'Copied', 'heart')
   if (!paste || !destination) return
 
-  // Windows hands the keyboard back a moment after it is asked to. Ctrl+V is only typed
+  // The keyboard comes back a moment after it is asked for. The paste key is only typed
   // once the window we came from really has it again, so it can never land elsewhere.
   let back = false
   for (let waited = 0; waited < 600 && !back; waited += 15) {
-    back = BigInt(win32.foreground()) === destination
+    back = platform.isActive(destination)
     if (!back) await sleep(15)
   }
-  const released = await win32.modifiersReleased()
+  const released = await platform.modifiersReleased()
   // Being the foreground window is not yet having the caret back in the text box: give
   // the other program a moment to finish taking the keyboard.
   await sleep(120)
-  const sent = back && released && BigInt(win32.foreground()) === destination && win32.sendPaste()
+  const sent = back && released && platform.isActive(destination) && (await platform.paste())
+  // Where pasting needs a helper or a permission that is missing, say what really happened.
+  if (!sent && process.platform !== 'win32') notify('Copied', null)
   log('paste', item.kind, { back, released, sent })
 }
 
@@ -546,35 +546,13 @@ function setTrayIcon(dataUrl) {
   tray.setImage(icon)
 }
 
-const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
-const APPROVED_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run'
-
-function reg(...args) {
-  try {
-    execFileSync('reg.exe', args, { windowsHide: true, stdio: 'ignore' })
-    return true
-  } catch {
-    return false
-  }
-}
-
-const autostartOn = () => reg('query', RUN_KEY, '/v', LOGIN_NAME)
-
-function setAutostart(on) {
-  if (!on) return reg('delete', RUN_KEY, '/v', LOGIN_NAME, '/f')
-  // Quoted, because the path has spaces. Unpackaged, "the app" is electron.exe plus this folder.
-  const command = app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${app.getAppPath()}"`
-  reg('delete', APPROVED_KEY, '/v', LOGIN_NAME, '/f') // forget an earlier "disabled" in Task Manager
-  return reg('add', RUN_KEY, '/v', LOGIN_NAME, '/t', 'REG_SZ', '/d', command, '/f')
-}
-
 /**
- * The installed app starts with Windows from its first run. The choice is recorded, so
+ * The installed app starts with the computer from its first run. The choice is recorded, so
  * turning it off in the tray stays off. A copy run from source never signs itself up.
  */
 function ensureAutostart() {
   if (!app.isPackaged || settings.autostartDecided) return
-  setAutostart(true)
+  platform.setAutostart(true)
   settings.autostartDecided = true
   saveSettings()
 }
@@ -640,11 +618,11 @@ function buildTray() {
       },
       { type: 'separator' },
       {
-        label: 'Start with Windows',
+        label: process.platform === 'win32' ? 'Start with Windows' : 'Start at login',
         type: 'checkbox',
-        checked: autostartOn(),
+        checked: Boolean(platform.autostartOn()),
         click: (item) => {
-          setAutostart(item.checked)
+          platform.setAutostart(item.checked)
           settings.autostartDecided = true
           saveSettings()
         },
@@ -659,7 +637,7 @@ function buildTray() {
 // ---------------------------------------------------------------------------
 if (!app.isPackaged && process.env.PEEKBOARD_SELFTEST) {
   app.whenReady().then(() =>
-    require(process.env.PEEKBOARD_SELFTEST_MODE === 'shots' ? '../../scripts/make-shots' : '../../scripts/selftest')({
+    require({ shots: '../../scripts/make-shots', smoke: '../../scripts/smoke' }[process.env.PEEKBOARD_SELFTEST_MODE] || '../../scripts/selftest')({
       freeze: () => (frozen = true),
       history: () => history,
       window: () => win,

@@ -4,14 +4,13 @@ const { clipboard, nativeImage } = require('electron')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
-const win32 = require('./win32')
+const platform = require('./platform')
 const { MB } = require('./history')
 
 const LIMIT = 100 * MB
 // Formatting (HTML, RTF) is kept beside the plain text only while it is small.
 const RICH_LIMIT = 8 * MB
 const MAX_ENTRIES = 20000
-const { CF } = win32
 
 const hash = (data) => crypto.createHash('sha1').update(data).digest('base64')
 
@@ -48,38 +47,38 @@ async function measure(paths, limit) {
 /**
  * Read what is on the clipboard right now.
  * Returns `{ item }`, `{ skip: 'too-big' | 'private' }`, or `null` when there is nothing to keep.
- * Sizes are checked before anything is read, so an oversized copy never enters this process.
+ * Where the system can say how big something is, that is checked before it is read, so an
+ * oversized copy never enters this process. Elsewhere it is read, measured, and dropped.
  */
 async function capture() {
-  // Password managers mark what they copy so that history tools leave it alone.
-  if (win32.hasFormat('ExcludeClipboardContentFromMonitorProcessing')) return { skip: 'private' }
-  if (win32.readDword('CanIncludeInClipboardHistory') === 0) return { skip: 'private' }
+  const probe = platform.clip
+  if (probe.isPrivate()) return { skip: 'private' }
 
-  if (win32.hasFormat(CF.HDROP)) {
-    const paths = win32.readFiles()
-    if (paths.length) {
-      const bytes = await measure(paths, LIMIT)
-      if (bytes > LIMIT) return { skip: 'too-big' }
-      return { item: { kind: 'files', key: 'f:' + hash(paths.join('\n')), paths, bytes } }
-    }
+  const paths = probe.files()
+  if (paths.length) {
+    const bytes = await measure(paths, LIMIT)
+    if (bytes > LIMIT) return { skip: 'too-big' }
+    return { item: { kind: 'files', key: 'f:' + hash(paths.join('\n')), paths, bytes } }
   }
 
-  const textBytes = win32.formatSize(CF.UNICODETEXT)
-  if (textBytes > LIMIT) return { skip: 'too-big' }
-  if (textBytes > 2) {
+  const textBytes = probe.textBytes() // null: unknown until read
+  if (textBytes !== null && textBytes > LIMIT) return { skip: 'too-big' }
+  if (textBytes === null || textBytes > 2) {
     const text = clipboard.readText()
+    const bytes = Buffer.byteLength(text, 'utf16le')
+    if (bytes > LIMIT) return { skip: 'too-big' }
     if (text.trim()) {
-      const item = { kind: 'text', key: 't:' + hash(text), text, bytes: Buffer.byteLength(text, 'utf16le') }
-      const html = win32.formatSize('HTML Format')
-      const rtf = win32.formatSize('Rich Text Format')
-      if (html && html <= RICH_LIMIT) item.html = clipboard.readHTML()
-      if (rtf && rtf <= RICH_LIMIT) item.rtf = clipboard.readRTF()
+      const item = { kind: 'text', key: 't:' + hash(text), text, bytes }
+      const html = rich('html', probe, () => clipboard.readHTML())
+      const rtf = rich('rtf', probe, () => clipboard.readRTF())
+      if (html) item.html = html
+      if (rtf) item.rtf = rtf
       return { item }
     }
   }
 
-  if (win32.hasFormat(CF.DIB) || win32.hasFormat(CF.DIBV5) || win32.hasFormat(CF.BITMAP)) {
-    if (win32.formatSize(CF.DIB) > LIMIT) return { skip: 'too-big' }
+  if (probe.hasImage()) {
+    if (probe.imageBytes() > LIMIT) return { skip: 'too-big' }
     const image = clipboard.readImage()
     if (!image.isEmpty()) {
       const png = image.toPNG()
@@ -96,12 +95,20 @@ async function capture() {
   return null
 }
 
-/** Put an item back on the clipboard. `owner` is our window's HWND. */
-function write(item, owner) {
+/** The formatted version of a text copy, kept only while it is small. */
+function rich(kind, probe, read) {
+  const known = probe.richBytes(kind)
+  if (known !== null) return known && known <= RICH_LIMIT ? read() : ''
+  const value = read()
+  return value && Buffer.byteLength(value, 'utf16le') <= RICH_LIMIT ? value : ''
+}
+
+/** Put an item back on the clipboard. */
+function write(item) {
   if (item.kind === 'files') {
     const paths = item.paths.filter((file) => fs.existsSync(file))
     if (!paths.length) return { ok: false, reason: 'missing' }
-    return { ok: win32.writeFiles(owner, paths), reason: 'busy' }
+    return { ok: platform.clip.writeFiles(paths), reason: 'busy' }
   }
   if (item.kind === 'image') {
     clipboard.writeImage(nativeImage.createFromBuffer(item.png))

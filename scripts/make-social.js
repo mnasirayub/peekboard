@@ -28,6 +28,7 @@ async function render() {
   const cdp = win.webContents.debugger
   cdp.attach('1.3')
   for (const { page, width, height, out } of JOBS) {
+    if (!fs.existsSync(path.join(root, page))) continue // that page is not kept in this checkout
     await win.loadFile(path.join(root, page))
     // The page is laid out at its real size whatever the size of this PC's screen.
     // (Set after loading: Electron exits if this is sent before there is a page.)
