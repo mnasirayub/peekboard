@@ -304,16 +304,16 @@ window.addEventListener('keydown', (event) => {
   let handled = true
 
   if (key === 'Escape') clip.send('close')
-  else if (key.toLowerCase() === 'm' && !event.ctrlKey && !event.altKey) showView('mascots')
+  else if (key.toLowerCase() === 'm' && !event.ctrlKey && !event.metaKey && !event.altKey) showView('mascots')
   else if (key === 'ArrowDown' || (key === 'Tab' && !event.shiftKey)) select(selected + 1)
   else if (key === 'ArrowUp' || key === 'Tab') select(selected - 1)
   else if (key === 'Home' || key === 'PageUp') select(0)
   else if (key === 'End' || key === 'PageDown') select(items.length - 1)
   else if (key === 'Enter' && current) clip.send('use', current.id, !event.shiftKey)
-  else if (key.toLowerCase() === 'c' && event.ctrlKey && current) clip.send('use', current.id, false)
+  else if (key.toLowerCase() === 'c' && (event.ctrlKey || event.metaKey) && current) clip.send('use', current.id, false)
   else if ((key === 'Delete' || key === 'Backspace') && event.shiftKey) clip.send('clear')
   else if ((key === 'Delete' || key === 'Backspace') && current) clip.send('remove', current.id)
-  else if (/^[1-9]$/.test(key) && !event.ctrlKey && !event.altKey && items[key - 1]) clip.send('use', items[key - 1].id, true)
+  else if (/^[1-9]$/.test(key) && !event.ctrlKey && !event.metaKey && !event.altKey && items[key - 1]) clip.send('use', items[key - 1].id, true)
   else handled = false
 
   if (handled) event.preventDefault()

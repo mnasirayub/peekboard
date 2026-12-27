@@ -10,7 +10,7 @@ A tiny mascot follows your cursor and remembers your last 15 copies (text, image
 Everything lives in memory and is gone when you restart. No cloud, no account, no history on disk.
 
 [![license](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
-[![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d4)](#install)
+[![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0078d4)](#platforms)
 [![build](https://github.com/mnasirayub/peekboard/actions/workflows/build.yml/badge.svg)](https://github.com/mnasirayub/peekboard/actions/workflows/build.yml)
 [![built with](https://img.shields.io/badge/built%20with-Electron-47848f)](https://www.electronjs.org)
 [![mascots](https://img.shields.io/badge/mascots-66-f0731a)](#mascots)
@@ -40,7 +40,7 @@ other side of the cursor near a screen edge.
 oldest one out. Copying something already in the list moves it to the front.
 
 **It forgets on its own.** Copies live in the app's memory and nowhere else. Quit the app or
-restart the PC and they are gone.
+restart the computer and they are gone.
 
 **It respects secrets.** Anything a password manager marks as private is never kept.
 
@@ -53,29 +53,47 @@ restart the PC and they are gone.
 </tr>
 </table>
 
+## Platforms
+
+| | Windows 10 / 11 | macOS | Ubuntu and other Linux |
+|---|---|---|---|
+| Mascot follows the cursor | Yes | Yes | X11 sessions |
+| 15-copy queue: text, images, files | Yes | Yes | Yes |
+| Global shortcut | `Alt+Shift+V` | `Option+Shift+V` | `Alt+Shift+V` on X11, or bind `peekboard --toggle` |
+| Pastes into the app you came from | Yes | After you allow Accessibility | With `xdotool` installed |
+| Skips private copies | Yes | Yes | Yes |
+| Starts at login | Yes | Yes | Yes |
+| Lives in | Notification area | Menu bar | Top bar (AppIndicator) |
+| Package | `Setup.cmd` in a zip | `.dmg` for Apple silicon and Intel | `.deb` and `.AppImage` |
+| Tested | By hand and automatically | Automatically | Automatically |
+
+"Automatically" means the start-up and clipboard check that runs on every push: the app
+starts, draws the mascot, notices copied text and images, keeps the queue at 15 and opens
+its panel. Windows is the system Peekboard was built and used on. Following the mouse,
+global shortcuts and pasting into other apps on macOS and Linux have not yet had the same
+hands-on use, so reports from those systems are especially welcome.
+
 ## Install
 
-Peekboard runs on **Windows 10 and 11**, **macOS** and **Linux (X11)**. Every push is built
-for all three by [GitHub Actions](https://github.com/mnasirayub/peekboard/actions/workflows/build.yml);
-open the latest run and download the artifact for your system. Tagged versions also appear
-under [Releases](https://github.com/mnasirayub/peekboard/releases).
+Every push is built for all three systems by
+[GitHub Actions](https://github.com/mnasirayub/peekboard/actions/workflows/build.yml). Open the
+latest successful run and download the artifact for your system (GitHub asks you to sign in
+for this). Tagged versions also appear under
+[Releases](https://github.com/mnasirayub/peekboard/releases).
 
-| System | Download | Then |
-|---|---|---|
-| Windows | `Peekboard-Setup.zip` | Unzip and double-click **Setup.cmd** |
-| macOS | `Peekboard-…-mac-arm64.dmg` (Apple silicon) or `…-x64.dmg` (Intel) | Drag Peekboard to Applications |
-| Ubuntu / Debian | `Peekboard-…-linux-x64.deb` | `sudo apt install ./Peekboard-*.deb` |
-| Other Linux | `Peekboard-…-linux-x64.AppImage` | `chmod +x` it and run |
-
-Peekboard starts with the computer after its first run; you can turn that off in its menu.
+Peekboard starts with the computer after its first run. You can turn that off in its menu.
 
 ### Windows
 
+1. Download **Peekboard-Windows** and unzip it, then unzip `Peekboard-Setup.zip` inside.
+2. Double-click **Setup.cmd**.
+
 Setup is per user and needs no administrator rights. It copies the app to
-`%LOCALAPPDATA%\Programs\Peekboard`, adds Start menu and desktop shortcuts, and lists it under
-**Settings > Apps > Installed apps**, where it can be uninstalled. Peekboard lives in the
-notification area next to the clock; Windows 11 keeps new icons in the `^` menu, so drag the
-icon onto the taskbar to keep it in view.
+`%LOCALAPPDATA%\Programs\Peekboard` and adds Start menu and desktop shortcuts. Peekboard
+then lives in the notification area next to the clock; Windows 11 keeps new icons in the
+`^` menu, so drag the icon onto the taskbar to keep it in view.
+
+To uninstall: **Settings > Apps > Installed apps > Peekboard**.
 
 <details>
 <summary>Why Setup.cmd and not Setup.exe?</summary>
@@ -92,34 +110,62 @@ tray and the Installed apps entry.
 
 ### macOS
 
+1. Download **Peekboard-macOS** and unzip it.
+2. Open the `.dmg` for your Mac: `arm64` for Apple silicon (M1 and later), `x64` for Intel.
+3. Drag **Peekboard** to **Applications**.
+4. The app is not notarised, so the first time right-click it and choose **Open**. If macOS
+   still refuses, run:
+
+   ```
+   xattr -cr /Applications/Peekboard.app
+   ```
+
 Peekboard lives in the menu bar and has no Dock icon.
 
-- **It is not notarised.** The first time, right-click the app and choose **Open**, or run
-  `xattr -cr /Applications/Peekboard.app`.
-- **Pasting needs permission.** The first time you paste from the panel, macOS asks you to
-  allow Peekboard under **System Settings > Privacy & Security > Accessibility**. Until you
-  do, choosing an item puts it on the clipboard and you press `Cmd+V` yourself.
-- The shortcuts are the same keys: `Option+Shift+V` and `Option+Shift+M`.
+- **Allow pasting.** The first time you paste from the panel, macOS asks you to allow
+  Peekboard under **System Settings > Privacy & Security > Accessibility**. Until you do,
+  choosing an item puts it on the clipboard and you press `Cmd+V` yourself.
+- **Shortcuts.** `Option+Shift+V` opens the clipboard and `Option+Shift+M` shows or hides
+  the mascot.
 
-### Linux
+To uninstall: quit Peekboard from its menu, drag it from Applications to the Bin, and
+delete `~/Library/Application Support/Peekboard`.
 
-- **Use an X11 session for the full experience.** On Wayland (the Ubuntu default) an app is
-  not told where the mouse is outside its own windows and may not receive global
-  shortcuts, so the mascot can stop following and `Alt+Shift+V` may not fire. Choose
-  "Ubuntu on Xorg" at the login screen, or bind a system keyboard shortcut to
-  `peekboard --toggle`, which works everywhere.
-- **Install `xdotool` to paste for you:** `sudo apt install xdotool` (the `.deb` recommends
-  it). Without it, choosing an item puts it on the clipboard and you press `Ctrl+V`.
-- **Prefer the `.deb` on Ubuntu 24.04 and later.** An AppImage there needs
-  `--no-sandbox`, because of how Ubuntu restricts unprivileged sandboxes.
-- The tray icon needs AppIndicator support, which Ubuntu has out of the box.
+### Ubuntu and Debian
 
-### How far each one has been tested
+1. Download **Peekboard-Linux** and unzip it.
+2. Install the `.deb`, and `xdotool` so Peekboard can paste for you:
 
-Windows is the system Peekboard was built and used on. The macOS and Linux versions are
-new: on every push they are built and put through an automated start-up and clipboard
-check, but they have not yet had the same hands-on use. Following the mouse, global
-shortcuts and pasting into other apps are the parts most worth reporting on if you try them.
+   ```
+   sudo apt install ./Peekboard-*.deb xdotool
+   ```
+
+3. Start it from the app grid, or run `peekboard`.
+
+- **Choose an X11 session for the full experience.** Ubuntu logs in to Wayland by default.
+  There an app is not told where the mouse is outside its own windows and may not receive
+  global shortcuts, so the mascot can stop following and `Alt+Shift+V` may not fire. At the
+  login screen, click the gear and pick **Ubuntu on Xorg**.
+- **Staying on Wayland?** Bind a system shortcut instead: **Settings > Keyboard > View and
+  Customise Shortcuts > Custom Shortcuts**, command `peekboard --toggle`. That opens and
+  closes the clipboard from anywhere.
+- **Without `xdotool`**, choosing an item puts it on the clipboard and you press `Ctrl+V`.
+- The icon sits in the top bar. It needs AppIndicator support, which Ubuntu has out of the box.
+
+To uninstall: `sudo apt remove peekboard`, then delete `~/.config/Peekboard` and
+`~/.config/autostart/peekboard.desktop`.
+
+### Other Linux
+
+Use the `.AppImage`:
+
+```
+chmod +x Peekboard-*.AppImage
+./Peekboard-*.AppImage
+```
+
+On Ubuntu 24.04 and later an AppImage needs `--no-sandbox`, because of how Ubuntu restricts
+unprivileged sandboxes; the `.deb` does not.
 
 ### From source
 
@@ -132,23 +178,29 @@ npm start
 
 ## Keys
 
-| Where | Key | Does |
-|---|---|---|
-| Anywhere | `Alt+Shift+V` (`Option+Shift+V` on a Mac) | Open or close the clipboard |
-| Anywhere | `Alt+Shift+M` | Show or hide the mascot |
-| Panel | `↑` `↓` `Tab` `Home` `End` | Choose an item |
-| Panel | `Enter` | Paste into the window you came from |
-| Panel | `1` to `9` | Paste that item straight away |
-| Panel | `Shift+Enter` or `Ctrl+C` | Put it on the clipboard without pasting |
-| Panel | `Delete` / `Shift+Delete` | Remove one / clear all |
-| Panel | `M` | Choose your mascot |
-| Panel | `Esc` | Close |
+| Where | Windows and Linux | macOS | Does |
+|---|---|---|---|
+| Anywhere | `Alt+Shift+V` | `Option+Shift+V` | Open or close the clipboard |
+| Anywhere | `Alt+Shift+M` | `Option+Shift+M` | Show or hide the mascot |
+| Panel | `↑` `↓` `Tab` `Home` `End` | same | Choose an item |
+| Panel | `Enter` | `Return` | Paste into the app you came from |
+| Panel | `1` to `9` | same | Paste that item straight away |
+| Panel | `Shift+Enter` or `Ctrl+C` | `Shift+Return` or `Cmd+C` | Put it on the clipboard without pasting |
+| Panel | `Delete` / `Shift+Delete` | same | Remove one / clear all |
+| Panel | `M` | same | Choose your mascot |
+| Panel | `Esc` | same | Close |
 
-The mouse works too: click a row to paste, `×` to remove, click outside to close. The tray
-icon has the rest: pause, clear, mascot, size, keep 10 or 15, and start with Windows.
+The mouse works too: click a row to paste, `×` to remove, click outside to close. The
+Peekboard icon's menu has the rest: pause, clear, mascot, size, keep 10 or 15, and start at
+login.
 
-Shortcuts can be changed under `hotkeys` in `settings.json`: `%APPDATA%\Peekboard` on Windows,
-`~/Library/Application Support/Peekboard` on macOS, `~/.config/Peekboard` on Linux.
+Shortcuts can be changed under `hotkeys` in `settings.json`:
+
+| System | Settings file |
+|---|---|
+| Windows | `%APPDATA%\Peekboard\settings.json` |
+| macOS | `~/Library/Application Support/Peekboard/settings.json` |
+| Linux | `~/.config/Peekboard/settings.json` |
 
 ## Mascots
 
@@ -188,12 +240,13 @@ when poked.
 
 ## Honest numbers
 
+- **Measured on Windows.** The numbers below come from a Windows 11 PC.
 - **Memory:** about 150 MB. That is the Electron runtime; Peekboard uses it because the
   mascot is a web component.
 - **CPU:** close to zero at rest. While the mouse moves, a few percent of one core.
 - **Large copies cost memory.** A 90 MB copy takes 90 MB of RAM until it leaves the queue.
-- **The page file.** Windows may move any program's memory to its page file while the PC is
-  on. No app can prevent that; nothing Peekboard itself does leaves a copy on disk.
+- **Swap.** An operating system may move any program's memory to its page or swap file while
+  the computer is on. No app can prevent that; nothing Peekboard itself does leaves a copy on disk.
 
 ## Development
 
