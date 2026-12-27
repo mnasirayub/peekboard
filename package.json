@@ -16,9 +16,9 @@
     "shots": "npm run sync && node scripts/run-selftest.mjs shots",
     "social": "electron scripts/make-social.js",
     "icon": "electron scripts/make-icon.js",
-    "build:win": "electron-builder --win --dir && node scripts/make-setup.mjs",
-    "build:mac": "electron-builder --mac",
-    "build:linux": "electron-builder --linux",
+    "build:win": "node scripts/ci-build.mjs win && node scripts/make-setup.mjs",
+    "build:mac": "node scripts/ci-build.mjs mac",
+    "build:linux": "node scripts/ci-build.mjs linux",
     "package": "npm run sync && npm run icon && electron-builder --win --dir -c.electronDist=node_modules/electron/dist && node scripts/make-setup.mjs",
     "dist": "npm run sync && npm run icon && electron-builder --win -c.electronDist=node_modules/electron/dist -c.win.signAndEditExecutable=true"
   },
