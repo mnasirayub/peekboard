@@ -1,0 +1,97 @@
+{
+  "name": "peekboard",
+  "productName": "Peekboard",
+  "version": "1.0.0",
+  "description": "Your clipboard, with a face. A tiny mascot follows your cursor and remembers your last 15 copies in memory until the PC restarts.",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "sync": "node scripts/sync-mascot.mjs",
+    "icon": "electron scripts/make-icon.js",
+    "prestart": "npm run sync",
+    "start": "electron .",
+    "test": "node --test \"tests/*.test.js\"",
+    "selftest": "npm run sync && node scripts/run-selftest.mjs",
+    "package": "npm run sync && npm run icon && electron-builder --win --dir && node scripts/make-setup.mjs",
+    "dist": "npm run sync && npm run icon && electron-builder --win -c.win.signAndEditExecutable=true",
+    "shots": "npm run sync && node scripts/run-selftest.mjs shots",
+    "social": "electron scripts/make-social.js"
+  },
+  "dependencies": {
+    "koffi": "^2.9.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  },
+  "author": "Peekboard contributors",
+  "build": {
+    "appId": "com.peekboard.app",
+    "productName": "Peekboard",
+    "copyright": "Peekboard contributors",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "electronDist": "node_modules/electron/dist",
+    "asar": false,
+    "npmRebuild": false,
+    "files": [
+      "src/**/*",
+      "vendor/**/*",
+      "!vendor/mascots/*.webp",
+      "build/icon.ico",
+      "LICENSE",
+      "package.json",
+      "!node_modules/koffi/{src,vendor,doc}/**",
+      "!node_modules/koffi/build/koffi/{darwin,freebsd,linux,musl,openbsd}_*/**",
+      "!node_modules/koffi/build/koffi/win32_{arm64,ia32}/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Peekboard-Setup-${version}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Peekboard",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": true,
+      "include": "build/installer.nsh"
+    }
+  },
+  "homepage": "https://github.com/mnasirayub/peekboard",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mnasirayub/peekboard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mnasirayub/peekboard/issues"
+  },
+  "keywords": [
+    "clipboard-manager",
+    "clipboard-history",
+    "desktop-pet",
+    "mascot",
+    "privacy",
+    "electron",
+    "windows"
+  ]
+}

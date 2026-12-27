@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    />
+    <title>Peekboard</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-mode="follow">
+    <div id="pill" role="status" aria-live="polite"></div>
+
+    <section id="card" aria-label="Clipboard history">
+      <header>
+        <div class="title">
+          <h1>Clipboard</h1>
+          <p id="count"></p>
+        </div>
+        <button id="pick" type="button" title="Choose your mascot (M)">Mascot</button>
+        <button id="clear" type="button" title="Clear everything (Shift+Delete)">Clear</button>
+      </header>
+      <ol id="list" role="listbox" tabindex="0" aria-label="Copied items, newest first"></ol>
+      <p id="empty">
+        Nothing copied yet.<br />
+        Copy text, an image or files and they land here.
+      </p>
+      <ol id="chars" role="listbox" tabindex="0" aria-label="Mascots"></ol>
+      <footer class="for-items">
+        <span><kbd>↑</kbd><kbd>↓</kbd> choose</span>
+        <span><kbd>Enter</kbd> paste</span>
+        <span><kbd>1</kbd>–<kbd>9</kbd> quick paste</span>
+        <span><kbd>Del</kbd> remove</span>
+        <span><kbd>Esc</kbd> close</span>
+      </footer>
+      <footer class="for-mascots">
+        <span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> try one on</span>
+        <span><kbd>Enter</kbd> make it my mascot</span>
+        <span><kbd>Esc</kbd> back</span>
+      </footer>
+    </section>
+
+    <peek-mascot id="mascot" idle="on"></peek-mascot>
+
+    <script src="../../vendor/peek-mascot.global.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

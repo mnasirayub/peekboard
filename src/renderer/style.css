@@ -1,0 +1,363 @@
+/* The numbers 24 and 30 are the mascot's place in the window; src/main/main.js uses the same. */
+:root {
+  --mascot-x: 24px;
+  --mascot-y: 30px;
+  --size: 56px;
+
+  --paper: #fbf8f3;
+  --ink: #211f1c;
+  --soft: #6f6a62;
+  --line: rgba(33, 31, 28, 0.1);
+  --pick: #ffe9c2;
+  --pick-ink: #4a3206;
+  --accent: #e8590c;
+  --key: rgba(33, 31, 28, 0.07);
+  --warn: #c92a2a;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #201f1d;
+    --ink: #f3eee6;
+    --soft: #a39d93;
+    --line: rgba(243, 238, 230, 0.12);
+    --pick: #4a3a1c;
+    --pick-ink: #ffe3ad;
+    --accent: #ff922b;
+    --key: rgba(243, 238, 230, 0.1);
+    --warn: #ff8787;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  /* clip, not hidden: a hidden box can still be scrolled by script, and the panel is
+     laid out (invisibly) outside the small window. */
+  overflow: clip;
+  background: transparent;
+  font: 13px/1.35 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  color: var(--ink);
+  user-select: none;
+  cursor: default;
+}
+
+#mascot {
+  position: absolute;
+  left: var(--mascot-x);
+  top: var(--mascot-y);
+  z-index: 2;
+}
+
+/* The status pill above the mascot: "3/15", "Over 100 MB". */
+#pill {
+  position: absolute;
+  left: calc(var(--mascot-x) + var(--size) / 2);
+  top: 4px;
+  z-index: 3;
+  transform: translate(-50%, 6px) scale(0.9);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    opacity 0.16s,
+    transform 0.2s cubic-bezier(0.2, 1.5, 0.4, 1);
+  pointer-events: none;
+}
+#pill.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+#pill.warn {
+  background: var(--warn);
+  color: #fff;
+}
+
+/* The panel. Laid out even while hidden, so its height is always known. */
+#card {
+  position: absolute;
+  left: 12px;
+  top: calc(var(--mascot-y) + var(--size) * 0.62);
+  width: 356px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 5px 12px rgba(0, 0, 0, 0.16);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+}
+body[data-mode='panel'] #card {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.12s,
+    transform 0.16s ease-out;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--size) * 0.38 + 14px);
+  padding: 8px 10px 8px calc(var(--mascot-x) - 12px + var(--size) + 10px);
+}
+.title {
+  flex: 1;
+  min-width: 0;
+}
+h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+#count {
+  margin: 0;
+  color: var(--soft);
+  font-size: 11px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+#clear {
+  padding: 4px 9px;
+  color: var(--soft);
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+#clear:hover {
+  color: var(--warn);
+  border-color: currentColor;
+}
+#clear[hidden] {
+  display: none;
+}
+button:focus-visible,
+#list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+#list:focus-visible {
+  outline: none;
+}
+
+#list {
+  margin: 0;
+  padding: 2px 6px 6px;
+  list-style: none;
+  max-height: 352px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--line);
+}
+#list:empty {
+  display: none;
+}
+
+li {
+  display: grid;
+  grid-template-columns: 20px 30px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 4px 0 6px;
+  border-radius: 9px;
+}
+li + li {
+  margin-top: 1px;
+}
+li[aria-selected='true'] {
+  background: var(--pick);
+  color: var(--pick-ink);
+}
+
+.slot {
+  font: 600 10.5px/18px 'Cascadia Mono', Consolas, monospace;
+  text-align: center;
+  color: var(--soft);
+  background: var(--key);
+  border-radius: 5px;
+}
+li[aria-selected='true'] .slot {
+  background: rgba(0, 0, 0, 0.12);
+  color: inherit;
+}
+
+.kind {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--key);
+  overflow: hidden;
+}
+.kind svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
+}
+.kind img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.what {
+  min-width: 0;
+}
+.what b,
+.what small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.what b {
+  font-weight: 500;
+}
+.what small {
+  font-size: 11px;
+  color: var(--soft);
+}
+li[aria-selected='true'] .what small {
+  color: inherit;
+  opacity: 0.7;
+}
+
+.drop {
+  width: 24px;
+  height: 24px;
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0;
+}
+li[aria-selected='true'] .drop,
+.drop:focus-visible {
+  opacity: 0.6;
+}
+.drop:hover {
+  opacity: 1;
+  color: var(--warn);
+}
+
+#empty {
+  margin: 0;
+  padding: 18px 16px 20px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  text-align: center;
+}
+#empty[hidden] {
+  display: none;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 12px 9px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 10.5px;
+}
+kbd {
+  display: inline-block;
+  min-width: 16px;
+  margin-right: 2px;
+  padding: 0 4px;
+  font: 600 10px/15px 'Cascadia Mono', Consolas, monospace;
+  text-align: center;
+  background: var(--key);
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* Choosing a mascot: the list gives way to a grid of names. */
+#pick {
+  padding: 4px 9px;
+  color: var(--soft);
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+#pick:hover,
+body[data-view='mascots'] #pick {
+  color: var(--accent);
+  border-color: currentColor;
+}
+#chars {
+  display: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  max-height: 352px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--line);
+  outline: none;
+}
+#chars li {
+  display: block;
+  height: 28px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 28px;
+  text-align: center;
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--key);
+  cursor: pointer;
+}
+#chars li[aria-selected='true'] {
+  background: var(--pick);
+  color: var(--pick-ink);
+}
+#chars li.current {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.for-mascots,
+body[data-view='mascots'] :is(#list, #empty, .for-items, #clear) {
+  display: none;
+}
+body[data-view='mascots'] #chars {
+  display: grid;
+}
+body[data-view='mascots'] .for-mascots {
+  display: flex;
+}

@@ -1,0 +1,30 @@
+Your clipboard, with a face. 15 copies, zero traces.
+
+It started with a small, daily annoyance. I would copy an address, then copy a phone number, and the address was gone. Back to the other window. Copy again. Twenty times a day.
+
+Clipboard managers fix that. But every one I tried fixed it by remembering everything, forever: passwords, tokens, private messages, all sitting in a history file on my disk long after I had forgotten copying them.
+
+I wanted the opposite. Something that remembers just enough, for just long enough, and then forgets on its own.
+
+So I built Peekboard.
+
+→ A tiny mascot follows your cursor and looks where you point
+→ It keeps your last 15 copies: text, images and files
+→ Everything lives in memory only. Nothing is written to disk
+→ Restart your PC and every copy is gone. No "clear history" button to remember
+→ Copies marked private by password managers are never kept
+→ Fully keyboard driven: Alt+Shift+V, pick, Enter
+→ 66 mascots to choose from. Pick yours and it stays
+
+No account. No cloud. No history file.
+
+It runs on Windows today. macOS and Linux are next.
+
+Free and open source:
+github.com/mnasirayub/peekboard
+
+Which mascot would follow your cursor?
+
+Mascot artwork from page-mascot by Kamran Ahmed (MIT).
+
+#opensource #productivity #clipboard #privacy #developer #windows #electronjs #javascript #coding #devtools #buildinpublic #indiedev #sideproject #programming #100daysofcode

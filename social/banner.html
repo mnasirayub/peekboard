@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Peekboard: README banner, 1280 x 640</title>
+    <link rel="stylesheet" href="social.css" />
+    <style>
+      .stage { width: 1280px; height: 640px; background: radial-gradient(50% 70% at 76% 40%, #3a488c 0%, transparent 72%), linear-gradient(180deg, #1b2148 0%, var(--night) 70%); }
+      .brand { left: 72px; top: 60px; font-size: 30px; }
+      .brand img { width: 56px; height: 56px; }
+      h1 { left: 72px; top: 176px; font-size: 104px; }
+      h1 span { margin-top: 20px; font-size: 50px; }
+      .lede { left: 75px; top: 468px; width: 560px; font-size: 24px; line-height: 1.4; }
+      .tv { left: 590px; top: 250px; width: 320px; height: 320px; --col: 0; --row: 1; }
+      .panel { left: 868px; top: 40px; width: 392px; }
+      .fade { height: 120px; }
+    </style>
+  </head>
+  <body>
+    <main class="stage">
+      <div class="brand"><img src="../build/icon.png" alt="" />Peekboard</div>
+      <h1>Your clipboard,<br />with a face.<span>15 copies, zero traces.</span></h1>
+      <p class="lede">A tiny mascot follows your cursor and keeps your last 15 copies in memory. Restart, and they are gone.</p>
+      <img class="panel" src="../docs/panel.png" alt="" />
+      <div class="tv"></div>
+      <div class="fade"></div>
+    </main>
+  </body>
+</html>
